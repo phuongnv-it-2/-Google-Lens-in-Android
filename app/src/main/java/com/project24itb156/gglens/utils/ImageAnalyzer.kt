@@ -1,113 +1,83 @@
 package com.project24itb156.gglens.utils
 
+import android.content.Context
 import android.graphics.Bitmap
 import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.label.ImageLabeling
-import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
-import com.google.mlkit.vision.objects.ObjectDetection
-import com.google.mlkit.vision.objects.defaults.ObjectDetectorOptions
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.project24itb156.gglens.model.DetectedLabel
-import com.project24itb156.gglens.model.DetectedObject
 import com.project24itb156.gglens.model.LensMode
 import com.project24itb156.gglens.model.LensResult
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-class ImageAnalyzer {
+class ImageAnalyzer(private val context: Context) {
 
-    private val labeler = ImageLabeling.getClient(
-        ImageLabelerOptions.Builder()
-            .setConfidenceThreshold(0.65f)
-            .build()
-    )
+    private val geminiAnalyzer = GeminiAnalyzer()
+    private val textRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
-    private val objectDetector = ObjectDetection.getClient(
-        ObjectDetectorOptions.Builder()
-            .setDetectorMode(ObjectDetectorOptions.SINGLE_IMAGE_MODE)
-            .enableMultipleObjects()
-            .enableClassification()
-            .build()
-    )
-
-    private val textRecognizer = TextRecognition.getClient(
-        TextRecognizerOptions.DEFAULT_OPTIONS
-    )
+    private fun preprocessBitmap(bitmap: Bitmap): Bitmap {
+        val maxSize = 1024
+        val scale = minOf(maxSize.toFloat() / bitmap.width, maxSize.toFloat() / bitmap.height, 1f)
+        return if (scale < 1f)
+            Bitmap.createScaledBitmap(
+                bitmap,
+                (bitmap.width * scale).toInt(),
+                (bitmap.height * scale).toInt(),
+                true
+            )
+        else bitmap
+    }
 
     suspend fun analyze(bitmap: Bitmap, mode: LensMode): LensResult {
-        val image = InputImage.fromBitmap(bitmap, 0)
-
+        val processed = preprocessBitmap(bitmap)
         return when (mode) {
-            LensMode.SEARCH, LensMode.SHOPPING -> analyzeWithLabels(bitmap, image, mode)
-            LensMode.TEXT -> analyzeText(bitmap, image)
-            LensMode.TRANSLATE -> analyzeText(bitmap, image) // dùng OCR rồi translate
+            LensMode.SEARCH, LensMode.SHOPPING -> analyzeImage(processed, mode)
+            LensMode.TEXT, LensMode.TRANSLATE -> analyzeText(processed, mode)
         }
     }
 
-    private suspend fun analyzeWithLabels(
-        bitmap: Bitmap,
-        image: InputImage,
-        mode: LensMode
-    ): LensResult {
-        val labels = suspendCancellableCoroutine<List<DetectedLabel>> { cont ->
-            labeler.process(image)
-                .addOnSuccessListener { results ->
-                    cont.resume(results.map { label ->
-                        DetectedLabel(
-                            text = label.text,
-                            confidence = label.confidence
-                        )
-                    })
-                }
-                .addOnFailureListener { cont.resumeWithException(it) }
+    private suspend fun analyzeImage(bitmap: Bitmap, mode: LensMode): LensResult {
+        val geminiJson = geminiAnalyzer.describe(bitmap, emptyList())
+
+        var geminiName = ""
+        var geminiQuery = ""
+        if (geminiJson.isNotEmpty()) {
+            val nameMatch = Regex(""""name"\s*:\s*"([^"]+)"""").find(geminiJson)
+            val queryMatch = Regex(""""searchQuery"\s*:\s*"([^"]+)"""").find(geminiJson)
+            geminiName = nameMatch?.groupValues?.get(1) ?: ""
+            geminiQuery = queryMatch?.groupValues?.get(1) ?: ""
         }
 
-        val objects = suspendCancellableCoroutine<List<DetectedObject>> { cont ->
-            objectDetector.process(image)
-                .addOnSuccessListener { results ->
-                    cont.resume(results.map { obj ->
-                        DetectedObject(
-                            labels = obj.labels.map { l ->
-                                DetectedLabel(l.text, l.confidence)
-                            },
-                            boundingBox = obj.boundingBox?.let { r ->
-                                android.graphics.RectF(r)
-                            }
-                        )
-                    })
-                }
-                .addOnFailureListener { cont.resumeWithException(it) }
+        val labels = mutableListOf<DetectedLabel>()
+        if (geminiName.isNotEmpty()) {
+            labels.add(DetectedLabel(geminiName, 0.95f))
         }
 
         return LensResult(
             originalBitmap = bitmap,
             detectedLabels = labels,
-            detectedObjects = objects,
+            mode = mode,
+            geminiSearchQuery = geminiQuery.ifEmpty { geminiName }
+        )
+    }
+
+    private suspend fun analyzeText(bitmap: Bitmap, mode: LensMode): LensResult {
+        val image = InputImage.fromBitmap(bitmap, 0)
+        val text = suspendCancellableCoroutine<String> { cont ->
+            textRecognizer.process(image)
+                .addOnSuccessListener { cont.resume(it.text) }
+                .addOnFailureListener { cont.resumeWithException(it) }
+        }
+        return LensResult(
+            originalBitmap = bitmap,
+            extractedText = text,
             mode = mode
         )
     }
 
-    private suspend fun analyzeText(bitmap: Bitmap, image: InputImage): LensResult {
-        val text = suspendCancellableCoroutine<String> { cont ->
-            textRecognizer.process(image)
-                .addOnSuccessListener { result ->
-                    cont.resume(result.text)
-                }
-                .addOnFailureListener { cont.resumeWithException(it) }
-        }
-
-        return LensResult(
-            originalBitmap = bitmap,
-            extractedText = text,
-            mode = LensMode.TEXT
-        )
-    }
-
     fun close() {
-        labeler.close()
-        objectDetector.close()
         textRecognizer.close()
     }
 }

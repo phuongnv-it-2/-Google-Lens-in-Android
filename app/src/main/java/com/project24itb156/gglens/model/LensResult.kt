@@ -23,11 +23,14 @@ data class LensResult(
     val extractedText: String = "",
     val mode: LensMode = LensMode.SEARCH,
     val isLoading: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    val geminiSearchQuery: String = ""
 ) {
     val topLabel: String get() = detectedLabels.firstOrNull()?.text ?: "Không nhận diện được"
     val topConfidence: Float get() = detectedLabels.firstOrNull()?.confidence ?: 0f
-    val searchQuery: String get() = detectedLabels.take(2).joinToString(" ") { it.text }
+    val searchQuery: String get() = geminiSearchQuery.ifEmpty { 
+        detectedLabels.take(3).joinToString(" ") { it.text } 
+    }
 }
 
 sealed class LensUiState {

@@ -95,7 +95,8 @@ fun CameraScreen(
                         it.setSurfaceProvider(previewView.surfaceProvider)
                     }
                     val imgCapture = ImageCapture.Builder()
-                        .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                        .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+                        .setJpegQuality(95)
                         .build()
                     imageCapture = imgCapture
 
@@ -227,9 +228,20 @@ private fun capturePhoto(
     imageCapture ?: return
     imageCapture.takePicture(executor, object : ImageCapture.OnImageCapturedCallback() {
         override fun onCaptureSuccess(image: ImageProxy) {
+            // Lấy rotation từ metadata
+            val rotationDegrees = image.imageInfo.rotationDegrees
             val bitmap = image.toBitmap()
             image.close()
-            onCaptured(bitmap)
+
+            // Xoay ảnh nếu cần
+            val correctedBitmap = if (rotationDegrees != 0) {
+                val matrix = android.graphics.Matrix().apply {
+                    postRotate(rotationDegrees.toFloat())
+                }
+                Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+            } else bitmap
+
+            onCaptured(correctedBitmap)
         }
 
         override fun onError(exception: ImageCaptureException) {
@@ -237,7 +249,6 @@ private fun capturePhoto(
         }
     })
 }
-
 private fun loadBitmapFromUri(context: Context, uri: Uri): Bitmap? {
     return try {
         context.contentResolver.openInputStream(uri)?.use { stream ->

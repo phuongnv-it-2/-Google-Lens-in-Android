@@ -1,7 +1,8 @@
 package com.project24itb156.gglens.viewmodel
 
+import android.app.Application
 import android.graphics.Bitmap
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.project24itb156.gglens.model.LensMode
 import com.project24itb156.gglens.model.LensResult
@@ -12,9 +13,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-class LensViewModel : ViewModel() {
+class LensViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val analyzer = ImageAnalyzer()
+    private val analyzer = ImageAnalyzer(application)
 
     private val _uiState = MutableStateFlow<LensUiState>(LensUiState.Idle)
     val uiState: StateFlow<LensUiState> = _uiState.asStateFlow()
