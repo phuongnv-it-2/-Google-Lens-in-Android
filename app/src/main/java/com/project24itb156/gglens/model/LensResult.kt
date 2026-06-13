@@ -11,25 +11,27 @@ data class DetectedLabel(
     val confidence: Float
 )
 
-data class DetectedObject(
-    val labels: List<DetectedLabel>,
-    val boundingBox: android.graphics.RectF?
+data class SearchResult(
+    val title: String,
+    val link: String,
+    val snippet: String = ""
 )
 
 data class LensResult(
     val originalBitmap: Bitmap? = null,
     val detectedLabels: List<DetectedLabel> = emptyList(),
-    val detectedObjects: List<DetectedObject> = emptyList(),
+    val searchResults: List<SearchResult> = emptyList(),
     val extractedText: String = "",
+    val translatedText: String = "",
     val mode: LensMode = LensMode.SEARCH,
-    val isLoading: Boolean = false,
     val error: String? = null,
-    val geminiSearchQuery: String = ""
+    val geminiSearchQuery: String = "",
+    val source: String = "" // Thêm trường thông tin nguồn nhận diện
 ) {
     val topLabel: String get() = detectedLabels.firstOrNull()?.text ?: "Không nhận diện được"
     val topConfidence: Float get() = detectedLabels.firstOrNull()?.confidence ?: 0f
-    val searchQuery: String get() = geminiSearchQuery.ifEmpty { 
-        detectedLabels.take(3).joinToString(" ") { it.text } 
+    val searchQuery: String get() = geminiSearchQuery.ifEmpty {
+        detectedLabels.take(2).joinToString(" ") { it.text }
     }
 }
 

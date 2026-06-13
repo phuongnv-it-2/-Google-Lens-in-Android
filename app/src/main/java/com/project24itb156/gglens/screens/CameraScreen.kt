@@ -87,17 +87,26 @@ fun CameraScreen(
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
-                val previewView = PreviewView(ctx)
-                val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
+                PreviewView(ctx)
+            },
+            update = { previewView ->
+
+                val cameraProviderFuture =
+                    ProcessCameraProvider.getInstance(context)
+
                 cameraProviderFuture.addListener({
+
                     val cameraProvider = cameraProviderFuture.get()
+
                     val preview = Preview.Builder().build().also {
                         it.setSurfaceProvider(previewView.surfaceProvider)
                     }
+
                     val imgCapture = ImageCapture.Builder()
                         .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
                         .setJpegQuality(95)
                         .build()
+
                     imageCapture = imgCapture
 
                     val cameraSelector = CameraSelector.Builder()
@@ -106,16 +115,20 @@ fun CameraScreen(
 
                     try {
                         cameraProvider.unbindAll()
+
                         cameraProvider.bindToLifecycle(
-                            lifecycleOwner, cameraSelector, preview, imgCapture
+                            lifecycleOwner,
+                            cameraSelector,
+                            preview,
+                            imgCapture
                         )
+
                     } catch (e: Exception) {
                         e.printStackTrace()
                     }
-                }, ContextCompat.getMainExecutor(ctx))
-                previewView
-            },
-            update = { }
+
+                }, ContextCompat.getMainExecutor(context))
+            }
         )
 
         // Scan overlay + mode tabs + controls

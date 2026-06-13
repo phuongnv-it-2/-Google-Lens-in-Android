@@ -14,7 +14,9 @@ android {
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "GEMINI_API_KEY", "\"AIzaSyCrg2Ik167oew0hY51hDj8wvTM7qlkuNLA\"")
+        buildConfigField("String", "GEMINI_API_KEY", "\"AIzaSyCxT3TbKtgWtKYZspBNy6LrUCOORRrnwYA\"")
+        buildConfigField("String", "CLOUD_VISION_API_KEY", "\"AIzaSyDiETcFmSzux8x6-R3gz_5Jj280uuc5Cms\"")
+        buildConfigField("String", "SEARCH_CX", "\"20c8da01af36c538ae41d96e86ef5bebce6f1db10b37deaccc155179cb98d325\"")
     }
 
     buildTypes {
@@ -64,11 +66,17 @@ dependencies {
 
     // ML Kit
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.mlkit:object-detection:17.0.2")
+    implementation("com.google.mlkit:image-labeling:17.0.7")
+
+    // Network: Retrofit (Tiêu chuẩn thay thế Volley)
+    implementation("com.squareup.retrofit2:retrofit:2.9.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.9.0")
+    implementation("com.squareup.okhttp3:logging-interceptor:4.10.0")
 
     // Permissions + Coil
     implementation("com.google.accompanist:accompanist-permissions:0.36.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
-
 
     // Gemini
     implementation("com.google.ai.client.generativeai:generativeai:0.9.0")

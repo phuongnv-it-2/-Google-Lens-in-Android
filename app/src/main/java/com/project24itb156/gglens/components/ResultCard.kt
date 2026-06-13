@@ -29,6 +29,17 @@ fun LabelResultCard(
         )
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
+            // Hiển thị nguồn nhận diện (Vision API hoặc ML Kit)
+            if (result.source.isNotEmpty()) {
+                Text(
+                    text = "Nguồn: ${result.source}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontSize = 10.sp,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
